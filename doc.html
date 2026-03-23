@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>CollegeEdge Pro · Voice Input · Multi-Lang · Smart Status</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', system-ui, sans-serif; }
+        body { background: #0a0c15; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 1rem; }
+        .app-wrapper { max-width: 1400px; width: 100%; position: relative; z-index: 10; }
+
+        #loginOverlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at 20% 30%, #0f172a 0%, #020617 100%);
+            display: flex; align-items: center; justify-content: center; z-index: 1000;
+        }
+        .login-card {
+            background: rgba(15, 25, 45, 0.95); backdrop-filter: blur(20px); max-width: 450px; width: 90%; border-radius: 32px;
+            padding: 2rem 1.8rem; text-align: center; border: 1px solid rgba(255,255,255,0.1);
+        }
+        .login-card h2 { color: #fff; margin-bottom: 0.5rem; font-size: 1.8rem; background: linear-gradient(135deg, #fff, #4a9eff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .login-card .sub { color: #8ba0bc; margin-bottom: 1.5rem; font-size: 0.85rem; }
+        .login-card .input-group { margin-bottom: 1rem; text-align: left; }
+        .login-card label { font-weight: 500; color: #cfdfff; font-size: 0.85rem; display: block; margin-bottom: 5px; }
+        .login-card input, .login-card select {
+            background: rgba(255,255,255,0.08); border-radius: 40px; padding: 12px 18px;
+            border: 1px solid rgba(255,255,255,0.15); width: 100%; font-size: 0.9rem; color: white;
+        }
+        .btn-login { background: linear-gradient(135deg, #2d4b6e, #1a3150); color: white; border: none; padding: 12px; border-radius: 40px; font-weight: 600; width: 100%; font-size: 1rem; cursor: pointer; margin-top: 0.5rem; }
+        .error-message { color: #ff9b9b; font-size: 0.8rem; margin-top: 0.5rem; display: none; }
+        .student-field, .staff-field { transition: 0.2s; }
+        .staff-field { display: none; }
+
+        #mainInterface { display: none; }
+        .main-header { display: flex; justify-content: space-between; align-items: center; background: rgba(15, 25, 45, 0.9); backdrop-filter: blur(15px); padding: 0.6rem 1.5rem; border-radius: 60px; margin-bottom: 1.2rem; flex-wrap: wrap; gap: 10px; }
+        .logo-area { font-weight: 700; font-size: 1.2rem; color: white; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .live-badge { background: rgba(74,255,74,0.2); border-radius: 20px; padding: 2px 8px; font-size: 0.7rem; color: #4aff4a; }
+        .language-selector { background: rgba(0,0,0,0.3); border-radius: 30px; padding: 5px 10px; }
+        .language-selector select { background: transparent; color: white; border: none; cursor: pointer; }
+        .logout-btn { background: rgba(255,80,80,0.15); border: 1px solid rgba(255,120,120,0.3); padding: 5px 18px; border-radius: 30px; color: #ffb5b5; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+        
+        .role-tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; background: rgba(15, 25, 45, 0.6); padding: 0.6rem 1rem; border-radius: 50px; margin-bottom: 1.2rem; }
+        .role-btn { background: transparent; border: none; padding: 0.5rem 1.2rem; border-radius: 30px; font-weight: 500; color: #cfdfff; cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 0.85rem; transition: 0.2s; }
+        .role-btn.active { background: #1e3f60; color: white; }
+        
+        .panel { display: none; }
+        .panel.active-panel { display: block; }
+        .dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.2rem; margin-top: 1.2rem; }
+        .card { background: rgba(25, 35, 55, 0.75); backdrop-filter: blur(10px); border-radius: 24px; padding: 1.2rem; border: 1px solid rgba(255,255,255,0.05); }
+        .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; flex-wrap: wrap; gap: 8px; }
+        .card-header h3 { font-size: 1.1rem; font-weight: 600; color: white; display: flex; align-items: center; gap: 8px; }
+        
+        .input-group { margin-bottom: 1rem; }
+        label { font-weight: 500; font-size: 0.8rem; color: #b0c6e0; display: block; margin-bottom: 4px; }
+        input, select, textarea { width: 100%; padding: 10px 15px; border: 1px solid rgba(255,255,255,0.1); border-radius: 24px; background: rgba(0,0,0,0.3); color: white; font-size: 0.85rem; }
+        .photo-upload { border: 2px dashed rgba(74,158,255,0.4); border-radius: 24px; padding: 0.8rem; text-align: center; cursor: pointer; margin-bottom: 0.5rem; transition: 0.2s; }
+        .photo-upload:hover { background: rgba(74,158,255,0.1); border-color: #4a9eff; }
+        .mic-btn { background: rgba(74,158,255,0.2); border: 1px solid #4a9eff; border-radius: 30px; padding: 10px; cursor: pointer; display: flex; align-items: center; gap: 8px; color: white; width: 100%; justify-content: center; margin-top: 6px; font-size: 0.85rem; transition: 0.2s; }
+        .mic-btn.recording { background: rgba(255,80,80,0.5); border-color: #ff6b6b; animation: pulseMic 1s infinite; }
+        @keyframes pulseMic { 0%,100% { opacity: 1; } 50% { opacity: 0.6; } }
+        .btn { background: linear-gradient(135deg, #2d4b6e, #1a3150); color: white; padding: 8px 20px; border-radius: 30px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; cursor: pointer; border: none; font-size: 0.85rem; transition: 0.2s; }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(74,158,255,0.3); }
+        .btn-small { padding: 4px 12px; font-size: 0.75rem; }
+        
+        .badge { background: rgba(255,255,255,0.1); padding: 3px 10px; border-radius: 20px; font-size: 0.7rem; display: inline-block; }
+        .badge.pending { background: rgba(200,150,50,0.3); color: #ffd966; }
+        .badge.reviewing { background: rgba(100,100,200,0.3); color: #b3b3ff; }
+        .badge.process { background: rgba(50,150,200,0.3); color: #9ac9ff; }
+        .badge.solved { background: rgba(50,150,50,0.3); color: #a5d6a5; }
+        
+        .complaint-item { padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); margin-bottom: 10px; background: rgba(0,0,0,0.2); border-radius: 16px; transition: 0.2s; }
+        .complaint-title { font-weight: 600; font-size: 0.9rem; color: white; }
+        .complaint-meta { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; font-size: 0.7rem; color: #8ba0bc; align-items: center; }
+        .complaint-image { margin-top: 8px; border-radius: 12px; overflow: hidden; max-width: 150px; cursor: pointer; }
+        .complaint-image img { width: 100%; height: auto; }
+        .status-select { background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.2); border-radius: 20px; padding: 4px 10px; font-size: 0.7rem; color: white; cursor: pointer; }
+        .translate-btn { background: rgba(100,100,200,0.3); border: 1px solid #9ac9ff; border-radius: 20px; padding: 3px 10px; font-size: 0.65rem; cursor: pointer; margin-left: 5px; color: white; display: inline-flex; align-items: center; gap: 4px; transition: 0.2s; }
+        .translate-btn:hover { background: rgba(100,100,200,0.6); }
+        
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.8rem; margin-bottom: 1rem; }
+        .stat-card { background: rgba(0,0,0,0.3); border-radius: 20px; padding: 0.8rem; text-align: center; transition: 0.2s; }
+        .stat-number { font-size: 1.5rem; font-weight: 700; color: #9ac9ff; }
+        .stat-label { font-size: 0.7rem; color: #8ba0bc; }
+        
+        .global-comments { margin-top: 1.2rem; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 1rem; background: rgba(25,35,55,0.5); border-radius: 24px; padding: 1rem; }
+        .comments-feed { max-height: 150px; overflow-y: auto; background: rgba(0,0,0,0.2); border-radius: 16px; padding: 0.8rem; margin-bottom: 0.8rem; }
+        .single-comment { padding: 0.5rem; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 0.8rem; color: #cfdfff; }
+        .image-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 2000; justify-content: center; align-items: center; }
+        .image-modal.active { display: flex; }
+        .close-modal { position: absolute; top: 20px; right: 30px; color: white; font-size: 40px; cursor: pointer; }
+        
+        .no-data-message { text-align: center; padding: 2rem; color: #8ba0bc; font-size: 0.9rem; }
+        .chart-container { min-height: 150px; }
+        
+        @media (max-width: 768px) { .dashboard-grid { grid-template-columns: 1fr; } .role-btn { padding: 0.4rem 0.8rem; } }
+    </style>
+</head>
+<body>
+    <div class="image-modal" id="imageModal"><span class="close-modal" id="closeModal">&times;</span><div class="modal-content" id="modalContent"></div></div>
+
+    <div id="loginOverlay">
+        <div class="login-card">
+            <h2><i class="fas fa-microphone-alt"></i> CollegeEdge Pro</h2>
+            <div class="sub">Voice Input | Multi-Language | Smart Status</div>
+            <div class="input-group"><label><i class="fas fa-user"></i> Full Name</label><input type="text" id="loginName" value="Amit"></div>
+            <div class="input-group"><label><i class="fas fa-tag"></i> Role</label>
+                <select id="loginRoleSelect"><option value="student">Student</option><option value="admin">Admin</option></select>
+            </div>
+            <div class="input-group student-field" id="studentIdField"><label><i class="fas fa-id-card"></i> Login ID (BT24xxxx)</label><input type="text" id="studentId" value="BT24001"></div>
+            <div class="input-group staff-field" id="passwordField"><label><i class="fas fa-lock"></i> Admin Password</label><input type="password" id="adminPassword" placeholder="admin123"></div>
+            <div class="error-message" id="loginError"></div>
+            <button class="btn-login" id="loginBtn"><i class="fas fa-sign-in-alt"></i> Login</button>
+            <div class="info-text" style="color:#6f8aa3; margin-top:0.8rem;">Student: BT24xxxx | Admin: admin123 | Voice input works in Chrome</div>
+        </div>
+    </div>
+
+    <div id="mainInterface" class="app-wrapper">
+        <div class="main-header">
+            <div class="logo-area"><i class="fas fa-microphone-alt"></i> CollegeEdge Pro <span class="live-badge"><i class="fas fa-circle"></i> LIVE</span></div>
+            <div class="language-selector"><i class="fas fa-globe"></i> <select id="globalLanguage"><option value="en">English</option><option value="hi">हिंदी</option><option value="mr">मराठी</option></select></div>
+            <div class="logout-btn" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> Logout</div>
+        </div>
+
+        <div class="role-tabs" id="roleTabsContainer">
+            <button class="role-btn" data-role="student"><i class="fas fa-user-graduate"></i> Student</button>
+            <button class="role-btn" data-role="admin"><i class="fas fa-shield-alt"></i> Admin</button>
+        </div>
+
+        <!-- STUDENT PANEL -->
+        <div id="studentPanel" class="panel">
+            <div class="stats-grid">
+                <div class="stat-card"><div class="stat-number" id="studentTotal">0</div><div class="stat-label">My Complaints</div></div>
+                <div class="stat-card"><div class="stat-number" id="studentActive">0</div><div class="stat-label">Active</div></div>
+                <div class="stat-card"><div class="stat-number" id="studentResolved">0</div><div class="stat-label">Resolved</div></div>
+            </div>
+            <div class="dashboard-grid">
+                <div class="card">
+                    <div class="card-header"><h3><i class="fas fa-pen"></i> Register Complaint</h3></div>
+                    <div class="input-group"><label>Title</label><input type="text" id="complaintTitle" placeholder="Brief issue summary"></div>
+                    <div class="input-group"><label>Category</label>
+                        <select id="complaintCategory"><option value="maintenance">🔧 Maintenance (Facilities, Infrastructure)</option><option value="accessories">📚 Accessories (Stationery, Equipment)</option></select>
+                    </div>
+                    <div class="input-group"><label>Description</label><textarea id="complaintDesc" rows="2" placeholder="Describe your issue..."></textarea></div>
+                    <div class="photo-upload" id="photoUploadBox"><i class="fas fa-camera"></i> <span id="uploadText">Click to attach photo</span><input type="file" id="fileInput" accept="image/*" hidden></div>
+                    <button class="mic-btn" id="micBtn"><i class="fas fa-microphone"></i> 🎤 Voice Input (Click & Speak)</button>
+                    <button class="btn btn-block" id="submitComplaintBtn"><i class="fas fa-paper-plane"></i> Submit Complaint</button>
+                </div>
+                <div class="card">
+                    <div class="card-header"><h3><i class="fas fa-list"></i> My Complaints</h3></div>
+                    <div id="studentComplaintList" style="max-height: 400px; overflow-y: auto;"></div>
+                    <div id="studentChartContainer" class="chart-container" style="margin-top: 1rem;"></div>
+                </div>
+            </div>
+            <div class="global-comments"><h3><i class="fas fa-bullhorn"></i> Announcements</h3><div class="comments-feed" id="globalCommentsFeed"></div></div>
+        </div>
+
+        <!-- ADMIN PANEL -->
+        <div id="adminPanel" class="panel">
+            <div class="stats-grid">
+                <div class="stat-card"><div class="stat-number" id="adminTotal">0</div><div class="stat-label">Total Complaints</div></div>
+                <div class="stat-card"><div class="stat-number" id="adminPending">0</div><div class="stat-label">Pending</div></div>
+                <div class="stat-card"><div class="stat-number" id="adminResolved">0</div><div class="stat-label">Resolved</div></div>
+            </div>
+            <div class="card">
+                <div id="trendChartContainer" class="chart-container"></div>
+            </div>
+            <div class="dashboard-grid">
+                <div class="card" style="grid-column: span 2;">
+                    <div class="card-header"><h3><i class="fas fa-clipboard-list"></i> All Complaints</h3></div>
+                    <div id="adminComplaintList" style="max-height: 450px; overflow-y: auto;"></div>
+                </div>
+            </div>
+            <div class="global-comments"><h3><i class="fas fa-comment"></i> Announcements</h3><div class="comments-feed" id="globalCommentsFeed2"></div>
+                <div style="display: flex; gap: 8px; margin-top: 0.8rem;"><input type="text" id="adminOfficialInput" placeholder="Post announcement..." style="flex:1;"><button class="btn-small btn" id="postAdminBtn"><i class="fas fa-paper-plane"></i> Post</button></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            // Translations
+            const translations = {
+                en: { pending: 'Pending', reviewing: 'Reviewing', process: 'In Process', solved: 'Solved', maintenance: 'Maintenance', accessories: 'Accessories' },
+                hi: { pending: 'लंबित', reviewing: 'समीक्षा', process: 'प्रक्रिया में', solved: 'हल', maintenance: 'रखरखाव', accessories: 'स्टेशनरी' },
+                mr: { pending: 'प्रलंबित', reviewing: 'पुनरावलोकन', process: 'प्रक्रियेत', solved: 'सोडवले', maintenance: 'देखभाल', accessories: 'लेखन साहित्य' }
+            };
+            let currentLang = 'en';
+            
+            // Storage
+            let complaints = [];
+            let globalComments = [{ author: 'System', text: 'Welcome! Use voice input to file complaints.', time: new Date().toLocaleString() }];
+            let currentUser = { name: 'Amit', role: 'student', id: 'BT24001', fullLabel: 'Amit (BT24001)' };
+            let rolePasswords = { admin: 'admin123' };
+            
+            // Chart instances
+            let studentChart = null;
+            let trendChart = null;
+            
+            function formatTime() { return new Date().toLocaleString(); }
+            
+            function saveData() {
+                localStorage.setItem('college_complaints_v5', JSON.stringify(complaints));
+                localStorage.setItem('college_comments_v5', JSON.stringify(globalComments));
+            }
+            
+            function loadData() {
+                try {
+                    let saved = localStorage.getItem('college_complaints_v5');
+                    if (saved) complaints = JSON.parse(saved);
+                    let savedComments = localStorage.getItem('college_comments_v5');
+                    if (savedComments) globalComments = JSON.parse(savedComments);
+                } catch(e) { console.log(e); }
+            }
+            loadData();
+            
+            // Voice Recognition Setup
+            let recognition = null;
+            let isRecording = false;
+            
+            function initVoiceRecognition() {
+                if ('webkitSpeechRecognition' in window) {
+                    recognition = new webkitSpeechRecognition();
+                    recognition.lang = 'en-IN';
+                    recognition.continuous = false;
+                    recognition.interimResults = false;
+                    recognition.onstart = function() {
+                        isRecording = true;
+                        let btn = document.getElementById('micBtn');
+                        if (btn) {
+                            btn.classList.add('recording');
+                            btn.innerHTML = '<i class="fas fa-microphone-slash"></i> 🔴 Recording... Click to stop';
+                        }
+                    };
+                    recognition.onresult = function(event) {
+                        let transcript = event.results[0][0].transcript;
+                        let descField = document.getElementById('complaintDesc');
+                        if (descField) {
+                            descField.value = transcript;
+                        }
+                        stopRecording();
+                    };
+                    recognition.onerror = function() {
+                        stopRecording();
+                    };
+                    recognition.onend = function() {
+                        stopRecording();
+                    };
+                } else {
+                    console.log('Speech recognition not supported');
+                }
+            }
+            
+            function startRecording() {
+                if (!recognition) {
+                    alert('Voice input not supported. Please use Chrome browser.');
+                    return;
+                }
+                try {
+                    recognition.start();
+                } catch(e) {
+                    console.log('Recognition already started');
+                }
+            }
+            
+            function stopRecording() {
+                if (recognition && isRecording) {
+                    try {
+                        recognition.stop();
+                    } catch(e) {}
+                }
+                isRecording = false;
+                let btn = document.getElementById('micBtn');
+                if (btn) {
+                    btn.classList.remove('recording');
+                    btn.innerHTML = '<i class="fas fa-microphone"></i> 🎤 Voice Input (Click & Speak)';
+                }
+            }
+            
+            initVoiceRecognition();
+            
+            document.getElementById('micBtn')?.addEventListener('click', function() {
+                if (isRecording) {
+                    stopRecording();
+                } else {
+                    startRecording();
+                }
+            });
+            
+            // Image upload
+            let selectedImage = null;
+            document.getElementById('photoUploadBox')?.addEventListener('click', () => document.getElementById('fileInput').click());
+            document.getElementById('fileInput')?.addEventListener('change', function(e) {
+                let file = e.target.files[0];
+                if (file) {
+                    let reader = new FileReader();
+                    reader.onload = (ev) => {
+                        selectedImage = ev.target.result;
+                        let preview = document.getElementById('imagePreview') || document.createElement('div');
+                        preview.id = 'imagePreview';
+                        preview.style.marginTop = '8px';
+                        preview.innerHTML = `<img src="${selectedImage}" style="max-width:100%; border-radius:12px;">`;
+                        if (!document.getElementById('imagePreview')) document.getElementById('photoUploadBox').after(preview);
+                        document.getElementById('uploadText').innerHTML = `📷 ${file.name}`;
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+            
+            // Submit complaint
+            document.getElementById('submitComplaintBtn')?.addEventListener('click', () => {
+                if (currentUser.role !== 'student') { alert('Only students can file complaints'); return; }
+                let title = document.getElementById('complaintTitle').value.trim();
+                let cat = document.getElementById('complaintCategory').value;
+                let desc = document.getElementById('complaintDesc').value.trim();
+                if (!title) { alert('Enter title'); return; }
+                
+                complaints.push({
+                    id: 'c' + Date.now(),
+                    student: currentUser.fullLabel,
+                    category: cat,
+                    title: title,
+                    description: desc,
+                    status: 'pending',
+                    imageData: selectedImage,
+                    timestamp: formatTime(),
+                    studentId: currentUser.id
+                });
+                document.getElementById('complaintTitle').value = '';
+                document.getElementById('complaintDesc').value = '';
+                selectedImage = null;
+                document.getElementById('imagePreview')?.remove();
+                document.getElementById('uploadText').innerHTML = 'Click to attach photo';
+                renderAll();
+                saveData();
+            });
+            
+            // Update complaint status (admin)
+            function updateStatus(complaintId, newStatus) {
+                let c = complaints.find(c => c.id === complaintId);
+                if (c) { c.status = newStatus; renderAll(); saveData(); }
+            }
+            
+            // Translate complaint description
+            function translateComplaint(complaintId) {
+                let c = complaints.find(c => c.id === complaintId);
+                if (c && c.description) {
+                    let translated = c.description;
+                    if (currentLang === 'hi') {
+                        translated = c.description.replace(/fan/gi, 'पंखा').replace(/light/gi, 'दिवा').replace(/broken/gi, 'टूटा').replace(/water/gi, 'पानी');
+                    } else if (currentLang === 'mr') {
+                        translated = c.description.replace(/fan/gi, 'पंखा').replace(/light/gi, 'दिवा').replace(/broken/gi, 'तुटलेला');
+                    }
+                    document.getElementById(`desc-${complaintId}`).innerHTML = translated + ' <small style="color:#9ac9ff;">(translated)</small>';
+                }
+            }
+            
+            // Render complaint item
+            function renderComplaint(c, isAdmin = false) {
+                let imgHtml = c.imageData ? `<div class="complaint-image"><img src="${c.imageData}" onclick="openImageModal('${c.imageData}')"></div>` : '';
+                let statusOptions = '';
+                if (isAdmin) {
+                    statusOptions = `<div style="margin-top: 8px;">
+                        <select class="status-select" onchange="updateStatus('${c.id}', this.value)">
+                            <option value="pending" ${c.status === 'pending' ? 'selected' : ''}>${translations[currentLang].pending || 'Pending'}</option>
+                            <option value="reviewing" ${c.status === 'reviewing' ? 'selected' : ''}>${translations[currentLang].reviewing || 'Reviewing'}</option>
+                            <option value="process" ${c.status === 'process' ? 'selected' : ''}>${translations[currentLang].process || 'In Process'}</option>
+                            <option value="solved" ${c.status === 'solved' ? 'selected' : ''}>${translations[currentLang].solved || 'Solved'}</option>
+                        </select>
+                    </div>`;
+                }
+                let translateBtn = `<button class="translate-btn" onclick="translateComplaint('${c.id}')"><i class="fas fa-language"></i> Translate</button>`;
+                
+                return `<div class="complaint-item">
+                    <div class="complaint-title">${c.title}</div>
+                    <div class="complaint-meta">
+                        <span class="badge ${c.status}">${translations[currentLang][c.status] || c.status}</span>
+                        <span>📅 ${c.timestamp}</span>
+                        <span>👤 ${c.student}</span>
+                        <span>📋 ${translations[currentLang][c.category] || c.category}</span>
+                        ${translateBtn}
+                    </div>
+                    <div id="desc-${c.id}" style="color:#b0c6e0;">${c.description || ''}</div>
+                    ${imgHtml}
+                    ${statusOptions}
+                </div>`;
+            }
+            
+            // Update charts (only show if complaints exist)
+            function updateCharts() {
+                // Student Chart
+                let studentComps = complaints.filter(c => c.studentId === currentUser.id);
+                let studentChartContainer = document.getElementById('studentChartContainer');
+                if (studentChartContainer) {
+                    if (studentComps.length === 0) {
+                        studentChartContainer.innerHTML = '<div class="no-data-message"><i class="fas fa-chart-line"></i> No complaints yet. File a complaint to see progress chart.</div>';
+                        if (studentChart) { studentChart.destroy(); studentChart = null; }
+                    } else {
+                        let p = studentComps.filter(c => c.status === 'pending').length;
+                        let r = studentComps.filter(c => c.status === 'reviewing').length;
+                        let pr = studentComps.filter(c => c.status === 'process').length;
+                        let s = studentComps.filter(c => c.status === 'solved').length;
+                        studentChartContainer.innerHTML = '<canvas id="studentChart" width="200" height="100"></canvas>';
+                        let ctx = document.getElementById('studentChart')?.getContext('2d');
+                        if (ctx) {
+                            if (studentChart) studentChart.destroy();
+                            studentChart = new Chart(ctx, {
+                                type: 'doughnut',
+                                data: { labels: ['Pending','Reviewing','Process','Solved'], datasets: [{ data: [p,r,pr,s], backgroundColor: ['#d9b48f','#b3b3ff','#9ac9ff','#6fcf97'] }] },
+                                options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { position: 'bottom', labels: { color: 'white' } } } }
+                            });
+                        }
+                    }
+                }
+                
+                // Admin Trend Chart
+                let trendContainer = document.getElementById('trendChartContainer');
+                if (trendContainer) {
+                    if (complaints.length === 0) {
+                        trendContainer.innerHTML = '<div class="no-data-message"><i class="fas fa-chart-line"></i> No complaints filed yet. Graph will appear when complaints exist.</div>';
+                        if (trendChart) { trendChart.destroy(); trendChart = null; }
+                    } else {
+                        let days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+                        let data = days.map(() => Math.floor(Math.random() * complaints.length + 1));
+                        trendContainer.innerHTML = '<canvas id="trendChart" width="400" height="120"></canvas>';
+                        let ctx = document.getElementById('trendChart')?.getContext('2d');
+                        if (ctx) {
+                            if (trendChart) trendChart.destroy();
+                            trendChart = new Chart(ctx, {
+                                type: 'line',
+                                data: { labels: days, datasets: [{ label: 'Complaints', data: data, borderColor: '#4a9eff', backgroundColor: 'rgba(74,158,255,0.1)', fill: true, tension: 0.3 }] },
+                                options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { labels: { color: 'white' } } }, scales: { y: { ticks: { color: 'white' } }, x: { ticks: { color: 'white' } } } }
+                            });
+                        }
+                    }
+                }
+            }
+            
+            function renderStudent() {
+                let myComps = complaints.filter(c => c.studentId === currentUser.id);
+                document.getElementById('studentComplaintList').innerHTML = myComps.map(c => renderComplaint(c, false)).join('') || '<p class="no-data-message">No complaints filed yet. Click "Register Complaint" to start.</p>';
+                document.getElementById('studentTotal').innerText = myComps.length;
+                document.getElementById('studentActive').innerText = myComps.filter(c => c.status !== 'solved').length;
+                document.getElementById('studentResolved').innerText = myComps.filter(c => c.status === 'solved').length;
+                updateCharts();
+            }
+            
+            function renderAdmin() {
+                document.getElementById('adminComplaintList').innerHTML = complaints.map(c => renderComplaint(c, true)).join('') || '<p class="no-data-message">No complaints filed yet.</p>';
+                document.getElementById('adminTotal').innerText = complaints.length;
+                document.getElementById('adminPending').innerText = complaints.filter(c => c.status !== 'solved').length;
+                document.getElementById('adminResolved').innerText = complaints.filter(c => c.status === 'solved').length;
+                updateCharts();
+            }
+            
+            function renderGlobalComments() {
+                let html = globalComments.map(c => `<div class="single-comment"><strong>${c.author}</strong> <small>${c.time}</small><br>${c.text}</div>`).join('');
+                document.querySelectorAll('.comments-feed').forEach(f => f.innerHTML = html || '<p>No announcements</p>');
+            }
+            
+            function postAnnouncement() {
+                let input = document.getElementById('adminOfficialInput');
+                let text = input.value.trim();
+                if (!text) return;
+                globalComments.unshift({ author: currentUser.fullLabel, text: text, time: formatTime() });
+                input.value = '';
+                renderGlobalComments();
+                saveData();
+            }
+            
+            document.getElementById('postAdminBtn')?.addEventListener('click', postAnnouncement);
+            
+            function renderAll() {
+                if (currentUser.role === 'student') {
+                    document.getElementById('studentPanel').classList.add('active-panel');
+                    document.getElementById('adminPanel').classList.remove('active-panel');
+                    document.querySelector('.role-btn[data-role="student"]').classList.add('active');
+                    document.querySelector('.role-btn[data-role="admin"]').classList.remove('active');
+                    renderStudent();
+                } else {
+                    document.getElementById('adminPanel').classList.add('active-panel');
+                    document.getElementById('studentPanel').classList.remove('active-panel');
+                    document.querySelector('.role-btn[data-role="admin"]').classList.add('active');
+                    document.querySelector('.role-btn[data-role="student"]').classList.remove('active');
+                    renderAdmin();
+                }
+                renderGlobalComments();
+            }
+            
+            // Language change - instantly updates
+            document.getElementById('globalLanguage')?.addEventListener('change', function(e) {
+                currentLang = e.target.value;
+                renderAll();
+            });
+            
+            // Login
+            document.getElementById('loginRoleSelect').addEventListener('change', function() {
+                let role = this.value;
+                document.querySelector('.student-field').style.display = role === 'student' ? 'block' : 'none';
+                document.querySelector('.staff-field').style.display = role === 'admin' ? 'block' : 'none';
+            });
+            document.getElementById('loginRoleSelect').dispatchEvent(new Event('change'));
+            
+            document.getElementById('loginBtn').addEventListener('click', function() {
+                let name = document.getElementById('loginName').value.trim();
+                let role = document.getElementById('loginRoleSelect').value;
+                let studentId = document.getElementById('studentId').value.trim().toUpperCase();
+                let adminPw = document.getElementById('adminPassword').value;
+                
+                if (role === 'student') {
+                    if (!studentId.startsWith('BT24')) { document.getElementById('loginError').style.display = 'block'; document.getElementById('loginError').innerText = 'ID must start with BT24'; return; }
+                    currentUser = { name, role: 'student', id: studentId, fullLabel: `${name} (${studentId})` };
+                } else {
+                    if (adminPw !== 'admin123') { document.getElementById('loginError').style.display = 'block'; document.getElementById('loginError').innerText = 'Wrong admin password'; return; }
+                    currentUser = { name, role: 'admin', id: 'admin', fullLabel: `${name} (Admin)` };
+                }
+                document.getElementById('loginError').style.display = 'none';
+                document.getElementById('loginOverlay').style.display = 'none';
+                document.getElementById('mainInterface').style.display = 'block';
+                renderAll();
+            });
+            
+            document.getElementById('logoutBtn').addEventListener('click', function() {
+                document.getElementById('loginOverlay').style.display = 'flex';
+                document.getElementById('mainInterface').style.display = 'none';
+            });
+            
+            // Role switching
+            document.querySelectorAll('.role-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    let target = this.dataset.role;
+                    if (target === 'admin' && currentUser.role !== 'admin') {
+                        alert('Access denied. Admin login required.');
+                        return;
+                    }
+                    currentUser.role = target;
+                    renderAll();
+                });
+            });
+            
+            window.openImageModal = function(src) { document.getElementById('modalContent').innerHTML = `<img src="${src}" style="max-width:100%;">`; document.getElementById('imageModal').classList.add('active'); };
+            document.getElementById('closeModal').addEventListener('click', () => document.getElementById('imageModal').classList.remove('active'));
+            window.updateStatus = updateStatus;
+            window.translateComplaint = translateComplaint;
+            
+            renderAll();
+        })();
+    </script>
+</body>
+</html>
